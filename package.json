@@ -1,0 +1,50 @@
+{
+  "name": "supabase-mcp-server",
+  "version": "1.0.0",
+  "description": "MCP server for Supabase operations using service key authentication",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "clean": "rm -rf dist",
+    "test": "node test-mcp-server.js"
+  },
+  "keywords": [
+    "mcp",
+    "supabase",
+    "database",
+    "authentication",
+    "storage",
+    "model-context-protocol",
+    "claude",
+    "ai",
+    "schema-discovery",
+    "postgresql"
+  ],
+  "author": "sweir1",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sweir1/supabase-mcp-server.git"
+  },
+  "homepage": "https://github.com/sweir1/supabase-mcp-server#readme",
+  "bugs": {
+    "url": "https://github.com/sweir1/supabase-mcp-server/issues"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "@supabase/supabase-js": "^2.47.10",
+    "dotenv": "^16.4.5",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

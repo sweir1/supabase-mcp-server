@@ -16,7 +16,24 @@ export async function queryTable(params: z.infer<typeof databaseQuerySchema>) {
       throw new Error(`Invalid table name: ${validated.table}`);
     }
 
-    let query = supabase.from(validated.table).select(validated.select);
+    // Check for unsupported aggregations and provide helpful errors
+    const unsupportedAggregations = ['sum(', 'avg(', 'max(', 'min(', 'group by'];
+    const selectLower = validated.select.toLowerCase();
+    for (const aggr of unsupportedAggregations) {
+      if (selectLower.includes(aggr)) {
+        throw new Error(`${aggr.toUpperCase().replace('(', '')} aggregation not supported. Use COUNT only, or create an RPC function for complex aggregations. See: https://supabase.com/docs/guides/database/functions`);
+      }
+    }
+
+    // Handle count queries specially
+    let isCountQuery = validated.select === 'count(*)' || validated.select.toLowerCase().includes('count(');
+    let query = supabase.from(validated.table).select(
+      isCountQuery ? '*' : validated.select,
+      {
+        count: isCountQuery ? 'exact' : undefined,
+        head: isCountQuery
+      }
+    );
 
     if (validated.filters) {
       for (const [key, value] of Object.entries(validated.filters)) {
@@ -59,6 +76,100 @@ export async function queryTable(params: z.infer<typeof databaseQuerySchema>) {
             default:
               query = query.eq(key, opValue);
           }
+        } else if (typeof value === 'string') {
+          // Handle PostgREST operators in string format
+          if (value.startsWith('not.eq.')) {
+            const val = value.replace('not.eq.', '');
+            // Handle empty arrays/objects
+            if (val === '{}' || val === '[]') {
+              query = query.not(key, 'eq', val === '{}' ? {} : []);
+            } else {
+              query = query.not(key, 'eq', val);
+            }
+          } else if (value === 'not.is.null') {
+            query = query.not(key, 'is', null);
+          } else if (value === 'is.null') {
+            query = query.is(key, null);
+          } else if (value.startsWith('in.')) {
+            // Handle in.(val1,val2,val3) format
+            const vals = value.replace('in.', '').replace(/[()]/g, '').split(',');
+            query = query.in(key, vals);
+          } else if (value.startsWith('not.in.')) {
+            // Handle not.in.(val1,val2,val3) format
+            const vals = value.replace('not.in.', '').replace(/[()]/g, '').split(',');
+            query = query.not(key, 'in', vals);
+          } else if (value.startsWith('not.gt.')) {
+            query = query.not(key, 'gt', value.replace('not.gt.', ''));
+          } else if (value.startsWith('not.gte.')) {
+            query = query.not(key, 'gte', value.replace('not.gte.', ''));
+          } else if (value.startsWith('not.lt.')) {
+            query = query.not(key, 'lt', value.replace('not.lt.', ''));
+          } else if (value.startsWith('not.lte.')) {
+            query = query.not(key, 'lte', value.replace('not.lte.', ''));
+          } else if (value.startsWith('not.like.')) {
+            query = query.not(key, 'like', value.replace('not.like.', ''));
+          } else if (value.startsWith('not.ilike.')) {
+            query = query.not(key, 'ilike', value.replace('not.ilike.', ''));
+          } else if (value.startsWith('not.')) {
+            // Handle other 'not' operators
+            const [, operator, val] = value.match(/^not\.(\w+)\.(.*)$/) || [];
+            if (operator && val) {
+              query = query.not(key, operator as any, val);
+            } else {
+              query = query.eq(key, value);
+            }
+          } else if (value.startsWith('eq.')) {
+            query = query.eq(key, value.replace('eq.', ''));
+          } else if (value.startsWith('neq.')) {
+            query = query.neq(key, value.replace('neq.', ''));
+          } else if (value.startsWith('gt.')) {
+            query = query.gt(key, value.replace('gt.', ''));
+          } else if (value.startsWith('gte.')) {
+            query = query.gte(key, value.replace('gte.', ''));
+          } else if (value.startsWith('lt.')) {
+            query = query.lt(key, value.replace('lt.', ''));
+          } else if (value.startsWith('lte.')) {
+            query = query.lte(key, value.replace('lte.', ''));
+          } else if (value.startsWith('like.')) {
+            query = query.like(key, value.replace('like.', ''));
+          } else if (value.startsWith('ilike.')) {
+            query = query.ilike(key, value.replace('ilike.', ''));
+          } else if (value.startsWith('between.')) {
+            // Handle between.(min,max) as syntactic sugar for gte.min AND lte.max
+            const range = value.replace('between.', '').replace(/[()]/g, '');
+            const [min, max] = range.split(',');
+            if (min && max) {
+              query = query.gte(key, min.trim()).lte(key, max.trim());
+            } else {
+              query = query.eq(key, value);
+            }
+          } else if (value.startsWith('cs.')) {
+            // Handle cs.{object} (contains) for JSON/arrays
+            try {
+              const obj = JSON.parse(value.replace('cs.', ''));
+              query = query.contains(key, obj);
+            } catch {
+              query = query.eq(key, value);
+            }
+          } else if (value.startsWith('cd.')) {
+            // Handle cd.{object} (contained by) for JSON/arrays
+            try {
+              const obj = JSON.parse(value.replace('cd.', ''));
+              query = query.containedBy(key, obj);
+            } catch {
+              query = query.eq(key, value);
+            }
+          } else if (value.startsWith('ov.')) {
+            // Handle ov.{array} (overlaps) for arrays/ranges
+            try {
+              const arr = JSON.parse(value.replace('ov.', ''));
+              query = query.overlaps(key, arr);
+            } catch {
+              query = query.eq(key, value);
+            }
+          } else {
+            query = query.eq(key, value);
+          }
         } else {
           query = query.eq(key, value as any);
         }
@@ -76,10 +187,19 @@ export async function queryTable(params: z.infer<typeof databaseQuerySchema>) {
       query = query.range(offset, offset + validated.limit - 1);
     }
 
-    const { data, error } = await query;
+    const { data, error, count } = await query;
 
     if (error) {
       handleDatabaseError(error);
+    }
+
+    // Handle count queries
+    if (isCountQuery) {
+      return {
+        success: true,
+        data: [{ count: count ?? 0 }],
+        count: count ?? 0,
+      };
     }
 
     return {

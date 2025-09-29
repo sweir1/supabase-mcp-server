@@ -13,7 +13,8 @@ A **production-ready Model Context Protocol (MCP) server** that provides AI assi
 ### **💾 Complete Database Operations**
 - **Full CRUD** - Query, insert, update, delete with advanced filtering
 - **PostgreSQL functions** - Execute stored procedures and custom functions
-- **Advanced querying** - Pagination, sorting, complex filters
+- **Advanced querying** - 23+ operators, embedded resources (joins), pagination, sorting
+- **PostgREST operators** - Support for eq, neq, gt, gte, lt, lte, like, ilike, in, between, cs, cd, ov, and all negations
 
 ### **👥 Enterprise User Management**
 - **Complete user objects** - All auth fields including confirmation timestamps
@@ -50,8 +51,7 @@ Create `.mcp.json`:
   "mcpServers": {
     "supabase": {
       "command": "node",
-      "args": ["dist/index.js"],
-      "cwd": "/path/to/supabase-mcp-server",
+      "args": ["/path/to/supabase-mcp-server/dist/index.js"],
       "env": {
         "SUPABASE_URL": "https://your-project.supabase.co",
         "SUPABASE_SERVICE_KEY": "your-service-role-key-here"
@@ -131,7 +131,7 @@ Get detailed column information with PostgreSQL types and constraints:
 ## 📚 Available Tools (21 Total)
 
 ### **Database Operations (5 tools)**
-- `supabase_query` - Advanced querying with filters and pagination
+- `supabase_query` - Advanced PostgreSQL querying with 23+ operators, embedded resources for joins, count aggregation, and comprehensive filtering
 - `supabase_insert` - Single or batch inserts with upsert support
 - `supabase_update` - Targeted updates with precise filters
 - `supabase_delete` - Safe deletion with filter requirements
@@ -161,14 +161,46 @@ Get detailed column information with PostgreSQL types and constraints:
 
 ## 💡 Usage Examples
 
-### Smart Database Queries
-Ask Claude: *"Show me all users created in the last week with their profile data"*
+### Advanced Database Queries
+Ask Claude: *"Show me all active users created in the last week with their profile data and order history"*
 
-The server automatically:
-1. Discovers your user table structure
-2. Identifies foreign key relationships
-3. Constructs the optimal query
-4. Returns properly formatted results
+```json
+{
+  "table": "users",
+  "select": "*, profiles(*), orders(*)",
+  "filters": {
+    "status": "eq.active",
+    "created_at": "gte.2024-01-01"
+  },
+  "limit": 50
+}
+```
+
+### Complex Filtering with PostgREST Operators
+```json
+{
+  "table": "products",
+  "select": "*, categories(*)",
+  "filters": {
+    "price": "between.(50,300)",
+    "category_id": "in.(1,2,3)",
+    "tags": 'ov.["featured","sale"]',
+    "metadata": 'cs.{"type":"premium"}'
+  }
+}
+```
+
+### Count Queries and Aggregation
+```json
+{
+  "table": "orders",
+  "select": "count(*)",
+  "filters": {
+    "status": "not.eq.cancelled",
+    "total": "gte.100"
+  }
+}
+```
 
 ### Enhanced User Management
 Ask Claude: *"Create a user with custom metadata and send them a magic link to our dashboard"*
@@ -263,14 +295,18 @@ node test-mcp-server.js
 
 ### **✅ What This Server Provides:**
 - Dynamic schema discovery without hardcoding
-- Complete CRUD operations on all tables
+- Complete CRUD operations on all tables with 23+ PostgREST operators
+- Embedded resources for joining related tables (*, orders(*), profiles(*))
+- Count aggregation queries with helpful error messages for unsupported aggregations
 - Full admin user management capabilities
 - Unrestricted file storage operations
 - PostgreSQL function execution
-- Production-ready error handling
+- Production-ready error handling with clear guidance
 - Type-safe operations with validation
 
 ### **❌ What It Cannot Do:**
+- Complex aggregations (SUM, AVG, MAX, MIN) - requires RPC functions
+- GROUP BY operations - requires stored procedures
 - Modify database schema (CREATE/ALTER tables)
 - Execute raw SQL queries directly
 - Create database functions or triggers

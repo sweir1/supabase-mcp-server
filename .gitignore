@@ -27,7 +27,8 @@ lib/
 # MCP Configuration files (contain secrets)
 .mcp.json
 mcp.json
-*mcp*.json
+*mcp.json
+!.mcp.example.json
 
 # Test files with real credentials
 test-mcp-server.js

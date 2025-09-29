@@ -13,15 +13,15 @@ import * as storage from './tools/storage.js';
 const TOOLS: Tool[] = [
   {
     name: 'supabase_query',
-    description: 'Query data from Supabase database tables with filters and pagination',
+    description: 'Advanced PostgreSQL querying via PostgREST with filtering, pagination, sorting, and relational data. Supports 23+ operators including comparisons (eq, gt, gte, lt, lte), patterns (like, ilike), arrays (in, cs, cd, ov), ranges (between), and negations (not.*). Includes count aggregation (select: "count(*)") and embedded resources for joining related tables (select: "*, orders(*), profiles(*)"). Limited to COUNT aggregation only - SUM, AVG, MAX, MIN require RPC functions.',
     inputSchema: {
       type: 'object',
       properties: {
         table: { type: 'string', description: 'Table name to query' },
-        select: { type: 'string', description: 'Columns to select (default: *)' },
+        select: { type: 'string', description: 'Columns to select (default: *). Supports embedded resources for joins: "*, orders(*), profiles(*)" or count queries: "count(*)"' },
         filters: {
           type: 'object',
-          description: 'Filter conditions as key-value pairs or operators',
+          description: 'Filter conditions. Supports: eq.value, neq.value, gt.value, gte.value, lt.value, lte.value, like.pattern, ilike.pattern, in.(val1,val2), between.(min,max), cs.{object}, cd.{object}, ov.[array], not.eq.value, not.gt.value, not.gte.value, not.lt.value, not.lte.value, not.like.pattern, not.ilike.pattern, not.in.(val1,val2), not.is.null, is.null',
           additionalProperties: true
         },
         limit: { type: 'number', description: 'Maximum number of rows to return' },

@@ -80,12 +80,8 @@ export async function queryTable(params: z.infer<typeof databaseQuerySchema>) {
           // Handle PostgREST operators in string format
           if (value.startsWith('not.eq.')) {
             const val = value.replace('not.eq.', '');
-            // Handle empty arrays/objects
-            if (val === '{}' || val === '[]') {
-              query = query.not(key, 'eq', val === '{}' ? {} : []);
-            } else {
-              query = query.not(key, 'eq', val);
-            }
+            // Pass the string value directly to PostgREST
+            query = query.not(key, 'eq', val);
           } else if (value === 'not.is.null') {
             query = query.not(key, 'is', null);
           } else if (value === 'is.null') {
@@ -144,29 +140,17 @@ export async function queryTable(params: z.infer<typeof databaseQuerySchema>) {
               query = query.eq(key, value);
             }
           } else if (value.startsWith('cs.')) {
-            // Handle cs.{object} (contains) for JSON/arrays
-            try {
-              const obj = JSON.parse(value.replace('cs.', ''));
-              query = query.contains(key, obj);
-            } catch {
-              query = query.eq(key, value);
-            }
+            // Handle cs.{object} (contains) - let PostgREST handle JSONB vs text conversion
+            const jsonValue = value.replace('cs.', '');
+            query = query.contains(key, jsonValue);
           } else if (value.startsWith('cd.')) {
-            // Handle cd.{object} (contained by) for JSON/arrays
-            try {
-              const obj = JSON.parse(value.replace('cd.', ''));
-              query = query.containedBy(key, obj);
-            } catch {
-              query = query.eq(key, value);
-            }
+            // Handle cd.{object} (contained by) - let PostgREST handle JSONB vs text conversion
+            const jsonValue = value.replace('cd.', '');
+            query = query.containedBy(key, jsonValue);
           } else if (value.startsWith('ov.')) {
-            // Handle ov.{array} (overlaps) for arrays/ranges
-            try {
-              const arr = JSON.parse(value.replace('ov.', ''));
-              query = query.overlaps(key, arr);
-            } catch {
-              query = query.eq(key, value);
-            }
+            // Handle ov.[array] (overlaps) - let PostgREST handle array vs text conversion
+            const arrayValue = value.replace('ov.', '');
+            query = query.overlaps(key, arrayValue);
           } else {
             query = query.eq(key, value);
           }

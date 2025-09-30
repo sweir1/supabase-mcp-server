@@ -65,6 +65,7 @@ jest.config.*
 *.sublime-workspace
 *.sublime-project
 *.code-workspace
+.claude
 
 # OS files
 .DS_Store
